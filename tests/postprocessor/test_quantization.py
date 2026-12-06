@@ -33,8 +33,13 @@ class TestQuantizationPostprocessor:
         w1 = rng.standard_normal((10, 20)).astype(np.float32)
         w2 = rng.standard_normal((5, 10)).astype(np.float32)
 
-        stats = MappedVectorStatistics({'layer1': w1.copy(), 'layer2': w2.copy()})
-        postprocessor = QuantizationPostprocessor(nbits=4, block_size=32, min_elements=32)
+        stats = MappedVectorStatistics({
+            'layer1': w1.copy(),
+            'layer2': w2.copy()
+        })
+        postprocessor = QuantizationPostprocessor(nbits=4,
+                                                  block_size=32,
+                                                  min_elements=32)
         context = UserContext(num_datapoints=10, seed=123)
 
         processed_stats, metrics = postprocessor.postprocess_one_user(
@@ -44,8 +49,8 @@ class TestQuantizationPostprocessor:
         assert processed_stats['layer2'].shape == w2.shape
         assert processed_stats['layer1'].dtype == np.float32
 
-        mse1 = np.mean((w1 - processed_stats['layer1']) ** 2)
-        mse2 = np.mean((w2 - processed_stats['layer2']) ** 2)
+        mse1 = np.mean((w1 - processed_stats['layer1'])**2)
+        mse2 = np.mean((w2 - processed_stats['layer2'])**2)
         assert mse1 < 0.05
         assert mse2 < 0.05
 
@@ -57,13 +62,15 @@ class TestQuantizationPostprocessor:
         w = rng.standard_normal((16, 16)).astype(np.float32)
 
         stats = MappedVectorStatistics({'w': w.copy()})
-        postprocessor = QuantizationPostprocessor(nbits=8, block_size=64, min_elements=64)
+        postprocessor = QuantizationPostprocessor(nbits=8,
+                                                  block_size=64,
+                                                  min_elements=64)
         context = UserContext(num_datapoints=10, seed=None)
 
         processed_stats, metrics = postprocessor.postprocess_one_user(
             stats=stats, user_context=context)
 
-        mse = np.mean((w - processed_stats['w']) ** 2)
+        mse = np.mean((w - processed_stats['w'])**2)
         assert mse < 0.001
         assert metrics[StringMetricName("quantization | nbits")] == 8
 
@@ -93,7 +100,9 @@ class TestQuantizationPostprocessor:
     def test_zero_tensors_handled(self):
         zeros = np.zeros((8, 8), dtype=np.float32)
         stats = MappedVectorStatistics({'w': zeros.copy()})
-        postprocessor = QuantizationPostprocessor(nbits=4, block_size=16, min_elements=16)
+        postprocessor = QuantizationPostprocessor(nbits=4,
+                                                  block_size=16,
+                                                  min_elements=16)
         context = UserContext(num_datapoints=1, seed=None)
 
         processed_stats, _ = postprocessor.postprocess_one_user(
@@ -107,14 +116,19 @@ class TestQuantizationPostprocessor:
         postprocessor = QuantizationPostprocessor(nbits=4, min_elements=2)
         context = UserContext(num_datapoints=1, seed=None)
 
-        with pytest.raises(ValueError, match="Input array contains non-finite values"):
-            postprocessor.postprocess_one_user(stats=stats, user_context=context)
+        with pytest.raises(ValueError,
+                           match="Input array contains non-finite values"):
+            postprocessor.postprocess_one_user(stats=stats,
+                                               user_context=context)
 
     def test_stochastic_quantization_bounded(self):
         rng = np.random.default_rng(99)
         w = rng.standard_normal((10, 10)).astype(np.float32)
         stats = MappedVectorStatistics({'w': w.copy()})
-        postprocessor = QuantizationPostprocessor(nbits=4, stochastic=True, block_size=32, min_elements=32)
+        postprocessor = QuantizationPostprocessor(nbits=4,
+                                                  stochastic=True,
+                                                  block_size=32,
+                                                  min_elements=32)
         context = UserContext(num_datapoints=1, seed=42)
 
         processed_stats, _ = postprocessor.postprocess_one_user(
@@ -125,7 +139,8 @@ class TestQuantizationPostprocessor:
 
     def test_metrics_only_hooks_defaults(self, user_context, central_context):
         postprocessor = QuantizationPostprocessor(nbits=4)
-        u_metrics = postprocessor.postprocess_one_user_metrics(user_context=user_context)
+        u_metrics = postprocessor.postprocess_one_user_metrics(
+            user_context=user_context)
         s_metrics = postprocessor.postprocess_server_metrics(
             central_context=central_context, aggregate_metrics=Metrics())
 

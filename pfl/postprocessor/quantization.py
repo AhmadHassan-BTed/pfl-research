@@ -38,13 +38,21 @@ class QuantizationPostprocessor(Postprocessor):
                  block_size: Optional[int] = 64,
                  stochastic: bool = False,
                  min_elements: int = 64):
-        if not isinstance(nbits, int) or isinstance(nbits, bool) or nbits < 2 or nbits > 8:
-            raise ValueError(f"nbits must be an integer between 2 and 8, got {nbits}")
+        if not isinstance(nbits, int) or isinstance(
+                nbits, bool) or nbits < 2 or nbits > 8:
+            raise ValueError(
+                f"nbits must be an integer between 2 and 8, got {nbits}")
         if block_size is not None:
-            if not isinstance(block_size, int) or isinstance(block_size, bool) or block_size <= 0:
-                raise ValueError(f"block_size must be a positive integer or None, got {block_size}")
-        if not isinstance(min_elements, int) or isinstance(min_elements, bool) or min_elements < 0:
-            raise ValueError(f"min_elements must be a non-negative integer, got {min_elements}")
+            if not isinstance(block_size, int) or isinstance(
+                    block_size, bool) or block_size <= 0:
+                raise ValueError(
+                    f"block_size must be a positive integer or None, got {block_size}"
+                )
+        if not isinstance(min_elements, int) or isinstance(
+                min_elements, bool) or min_elements < 0:
+            raise ValueError(
+                f"min_elements must be a non-negative integer, got {min_elements}"
+            )
 
         self._nbits = nbits
         self._block_size = block_size
@@ -69,12 +77,16 @@ class QuantizationPostprocessor(Postprocessor):
     def min_elements(self) -> int:
         return self._min_elements
 
-    def _quantize_array(self, arr: np.ndarray, seed: Optional[int] = None) -> np.ndarray:
-        if not np.issubdtype(arr.dtype, np.floating) or arr.size < self._min_elements:
+    def _quantize_array(self,
+                        arr: np.ndarray,
+                        seed: Optional[int] = None) -> np.ndarray:
+        if not np.issubdtype(arr.dtype,
+                             np.floating) or arr.size < self._min_elements:
             return arr
 
         if not np.all(np.isfinite(arr)):
-            raise ValueError("Input array contains non-finite values (NaN or Inf).")
+            raise ValueError(
+                "Input array contains non-finite values (NaN or Inf).")
 
         orig_shape = arr.shape
         flat = arr.flatten().astype(np.float32)
@@ -95,7 +107,8 @@ class QuantizationPostprocessor(Postprocessor):
 
         block_size = self._block_size
         pad_len = (block_size - (n % block_size)) % block_size
-        padded = np.pad(flat, (0, pad_len), mode="constant") if pad_len > 0 else flat
+        padded = np.pad(flat,
+                        (0, pad_len), mode="constant") if pad_len > 0 else flat
 
         blocks = padded.reshape(-1, block_size)
         max_abs = np.max(np.abs(blocks), axis=1, keepdims=True)
@@ -108,7 +121,8 @@ class QuantizationPostprocessor(Postprocessor):
             rng = np.random.default_rng(seed)
             normalized += rng.uniform(-0.5, 0.5, size=normalized.shape)
 
-        q = np.where(zero_mask, 0.0, np.clip(np.round(normalized), self._min_q, self._max_q))
+        q = np.where(zero_mask, 0.0,
+                     np.clip(np.round(normalized), self._min_q, self._max_q))
         restored_blocks = q * scale
         rec_flat = restored_blocks.flatten()
         if pad_len > 0:
@@ -130,7 +144,8 @@ class QuantizationPostprocessor(Postprocessor):
             quantized_weights = []
             for w in weights:
                 qw = self._quantize_array(w, seed=seed)
-                if w is not qw and np.issubdtype(w.dtype, np.floating) and w.size >= self._min_elements:
+                if w is not qw and np.issubdtype(
+                        w.dtype, np.floating) and w.size >= self._min_elements:
                     diff = w.astype(np.float64) - qw.astype(np.float64)
                     total_sq_error += float(np.sum(diff * diff))
                     total_elements += w.size
@@ -142,7 +157,8 @@ class QuantizationPostprocessor(Postprocessor):
         metrics[StringMetricName("quantization | nbits")] = self._nbits
         if total_elements > 0:
             mse = total_sq_error / total_elements
-            metrics[StringMetricName("quantization | mse")] = Weighted.from_unweighted(
-                mse, weight=total_elements)
+            metrics[StringMetricName(
+                "quantization | mse")] = Weighted.from_unweighted(
+                    mse, weight=total_elements)
 
         return quantized_stats, metrics
