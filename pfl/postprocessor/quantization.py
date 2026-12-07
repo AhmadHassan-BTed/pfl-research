@@ -111,10 +111,10 @@ class QuantizationPostprocessor(Postprocessor):
                         (0, pad_len), mode="constant") if pad_len > 0 else flat
 
         blocks = padded.reshape(-1, block_size)
-        max_abs = np.max(np.abs(blocks), axis=1, keepdims=True)
-        zero_mask = max_abs == 0.0
-        scale = max_abs / float(self._max_q)
-        safe_scale = np.where(zero_mask, 1.0, scale)
+        block_max_abs = np.max(np.abs(blocks), axis=1, keepdims=True)
+        zero_mask = block_max_abs == 0.0
+        block_scale = block_max_abs / float(self._max_q)
+        safe_scale = np.where(zero_mask, 1.0, block_scale)
 
         normalized = blocks / safe_scale
         if self._stochastic:
@@ -123,7 +123,7 @@ class QuantizationPostprocessor(Postprocessor):
 
         q = np.where(zero_mask, 0.0,
                      np.clip(np.round(normalized), self._min_q, self._max_q))
-        restored_blocks = q * scale
+        restored_blocks = q * block_scale
         rec_flat = restored_blocks.flatten()
         if pad_len > 0:
             rec_flat = rec_flat[:-pad_len]
